@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+data/
+logs/
+*.png
+# working notes live outside the public repo
+docs/

@@ -1,0 +1,45 @@
+# Local EspoCRM for offline testing. Not used in production: the demo itself
+# runs against the public instance the task names.
+#
+#   docker compose -f stand/docker-compose.yml up -d
+#   open http://localhost:8080  (admin / admin-local by default)
+#
+# Credentials are throwaway values for a machine-local stand; override them
+# with STAND_ADMIN_PASSWORD etc. if the stand is ever exposed.
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: ${STAND_DB_ROOT_PASSWORD:-root-local}
+      MARIADB_DATABASE: espocrm
+      MARIADB_USER: espocrm
+      MARIADB_PASSWORD: ${STAND_DB_PASSWORD:-espocrm-local}
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 30
+
+  espocrm:
+    image: espocrm/espocrm:9
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ESPOCRM_DATABASE_PLATFORM: Mysql
+      ESPOCRM_DATABASE_HOST: db
+      ESPOCRM_DATABASE_USER: espocrm
+      ESPOCRM_DATABASE_PASSWORD: ${STAND_DB_PASSWORD:-espocrm-local}
+      ESPOCRM_ADMIN_USERNAME: ${STAND_ADMIN_USERNAME:-admin}
+      ESPOCRM_ADMIN_PASSWORD: ${STAND_ADMIN_PASSWORD:-admin-local}
+      ESPOCRM_SITE_URL: http://localhost:8080
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - espocrm:/var/www/html
+
+volumes:
+  db:
+  espocrm:
