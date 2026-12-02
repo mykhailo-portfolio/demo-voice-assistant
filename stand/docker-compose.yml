@@ -1,5 +1,5 @@
 # Local EspoCRM for offline testing. Not used in production: the demo itself
-# runs against the public instance the task names.
+# runs against the public EspoCRM demo.
 #
 #   docker compose -f stand/docker-compose.yml up -d
 #   open http://localhost:8080  (admin / admin-local by default)
@@ -23,7 +23,7 @@ services:
       retries: 30
 
   espocrm:
-    image: espocrm/espocrm:9
+    image: espocrm/espocrm:9.3
     depends_on:
       db:
         condition: service_healthy

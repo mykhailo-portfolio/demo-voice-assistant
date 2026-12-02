@@ -1,0 +1,44 @@
+# Process map: what a task needs and by which rules. Only what the demo implements.
+
+# need: required    - save is refused until the field has a value
+#       recommended - offered once; a refusal is fine
+#       (a phone given without its country code is asked about the same way, once)
+#       optional    - not asked about; accepted if the user says it
+fields:   # rules per field, shared by the workflows below
+  salutation:  { need: optional }
+  firstName:   { need: recommended }
+  lastName:    { need: required }             # the CRM requires only this
+  email:       { need: recommended }
+  phone:       { need: optional, group: [phone, phoneType] }
+  account:     { need: optional }
+  address:     { need: recommended, group: [city, street, state, postalCode, country] }
+  birthday:    { need: optional }
+  description: { need: optional }
+  assignedUser: { need: optional }
+  teams:       { need: optional }
+
+save_gate:
+  # Whole words or phrases. Found in any answer since the read-back, they hold Save (and
+  # "Create" in the duplicate dialog) until the next read-back: the user asked to wait, for a
+  # change, or said no. Any negation ("don't", "isn't"…) holds it too. A false hit is safe:
+  # the agent asks again.
+  stop_words: [
+    "no", "not", "nope", "never", "cancel", "wait", "hold", "hang on", "stop", "let me think",
+    "also", "add", "change", "one more", "actually", "wrong", "spelled", "with a", "typo",
+    "mistake",
+  ]
+
+workflows:
+
+  create_contact:
+    invite: "if you'd like to create a contact, just tell me the name"   # said at most once per visit
+    fields: [salutation, firstName, lastName, email, phone, account, address, birthday, description,
+             assignedUser, teams]
+    recommended_policy: offer_once
+    readback: when_asked        # an open collection: wait for "that's all" / "save it"
+
+  correct_contact:
+    invite: "tell me what you'd like to change"
+    readback: after_change      # one named change: read it back at once
+    fields: [salutation, firstName, lastName, email, phone, account, address, birthday, description,
+             assignedUser, teams]

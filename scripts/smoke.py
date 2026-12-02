@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import random
 import string
 import sys
@@ -21,16 +20,45 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from playwright.async_api import async_playwright  # noqa: E402
 
-from app.driver import PlaywrightDriver  # noqa: E402
+from app.config import espo_from_env  # noqa: E402
 from app.espo import EspoTools  # noqa: E402
 
 PHONE = "+1 617 555 0142"  # a valid US number: EspoCRM 9 rejects malformed ones
-PUBLIC = "https://demo.us.espocrm.com/"
-LOCAL = os.getenv("STAND_URL", "http://localhost:8080/")
 
 
 def show(step: str, result: dict) -> None:
     print(f"\n== {step}\n{json.dumps(result, ensure_ascii=False, indent=1)[:1200]}")
+
+
+# Records from scripts/seed_stand.py: search query -> name the record page must show.
+CONFUSERS = {
+    "Withdeal": "Rita Withdeal",              # linked deal: its panel has its own "name" cell
+    "Everything": "Clara Everything",         # every panel of the page has something
+    "Twocompanies": "Dana Twocompanies",      # two accounts with roles
+    "Manychannels": "Priya Manychannels",     # three emails, three phones
+    "O'Brien": "Siobhan O'Brien",
+    "Kovalenkó": "Olena Kovalenkó",
+    "Wolfeschlegel": "Hubert Blaine Wolfeschlegelsteinhausenbergerdorff",
+    "Bareminimum": "Bareminimum",             # surname only
+}
+NOISE = ("Seed Deal", "Everything:", "Noise ", "Met at the conference")
+
+
+async def confusers(t: EspoTools) -> None:
+    for query, name in CONFUSERS.items():
+        r = await t.find_contact(query)
+        rows = [row for row in r.get("rows", []) if name.split()[-1] in row["text"]]
+        assert rows, f"{query}: not found, run scripts/seed_stand.py first ({r.get('rows')})"
+        r = await t.open_contact(rows[0]["id"])
+        shown = r.get("shown", {})
+        print(f"\n== record: {name}\n   {shown}")
+        assert shown.get("name") == name, shown
+        leaked = [v for v in shown.values() if any(n in v for n in NOISE)]
+        assert not leaked, f"{name}: related-panel values read as record fields: {leaked}"
+    r = await t.find_contact("John Smith")
+    smiths = [row for row in r.get("rows", []) if "John Smith" in row["text"]]
+    print(f"\n== namesakes: {[row['text'] for row in smiths]}")
+    assert len(smiths) >= 2, smiths
 
 
 async def main(headed: bool, public: bool) -> int:
@@ -39,11 +67,7 @@ async def main(headed: bool, public: bool) -> int:
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=not headed)
         page = await browser.new_page(viewport={"width": 1280, "height": 800})
-        if public:
-            t = EspoTools(PlaywrightDriver(page), PUBLIC)
-        else:
-            t = EspoTools(PlaywrightDriver(page), LOCAL, os.getenv("STAND_ADMIN_USERNAME", "admin"),
-                          os.getenv("STAND_ADMIN_PASSWORD", "admin-local"))
+        t = espo_from_env(page, public)
         print("stand:", t.base_url)
         await t.login()
         show("start_new_contact", await t.start_new_contact())
@@ -75,10 +99,18 @@ async def main(headed: bool, public: bool) -> int:
         r = await t.save({"firstName": "Val", "lastName": last + "x", "email": "not-an-email"})
         show("save with invalid email (must report the error)", r)
         assert r["saved"] is False and "emailAddress" in r.get("errors", []), r
-        show("cancel_form", await t.cancel_form())
+        r = await t.cancel_form()
+        # the full list is longer than one screen: the agent must know it sees only part
+        print(f"\n== full list: {r.get('list')}")
+        assert r["view"] == "contact_list" and r["list"]["more"] is True, r.get("list")
+        assert r["list"]["on_screen"] >= len(r["rows"]), r["list"]
         show("find_contact", r := await t.find_contact(last))
+        print(f"   list: {r.get('list')}")
+        assert r["list"]["more"] is False, r["list"]
         if r.get("rows"):
             show("open_contact", await t.open_contact(r["rows"][0]["id"]))
+        if not public:
+            await confusers(t)
         await browser.close()
     print("\nOK")
     return 0

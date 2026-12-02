@@ -1,0 +1,20 @@
+# The same image on this machine against the local stand, without the tunnel.
+# Start the stand first; then, from the repository root:
+#
+#   docker compose --env-file .env -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml up -d --build app
+#   open http://localhost:8000          (taken? set LOCAL_PORT)
+
+services:
+  app:
+    command: ["--model", "3.8"]            # in place of --public
+    environment:
+      STAND_URL: http://espocrm/
+    ports:
+      - "127.0.0.1:${LOCAL_PORT:-8000}:8000"
+    networks:
+      - stand
+
+networks:
+  stand:
+    name: stand_default                    # the network of stand/docker-compose.yml
+    external: true

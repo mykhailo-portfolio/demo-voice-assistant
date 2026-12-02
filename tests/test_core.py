@@ -4,19 +4,11 @@ import pytest
 
 from app.espo import EspoTools, ToolError, compare_form, full_phone
 from tests.fake_driver import FakeDriver
-
-SAVE = 'button[data-action="save"]'
+from tests.helpers import SAVE, goes_to_record
 
 
 def tools(d: FakeDriver) -> EspoTools:
     return EspoTools(d, "http://stand/")
-
-
-def goes_to_record(record_id: str):
-    def handler(d: FakeDriver) -> None:
-        d.screen.update(view="contact_record", hash=f"#Contact/view/{record_id}", editing=False,
-                        shown={"name": f"{d.form.get('firstName', '')} {d.form.get('lastName', '')}".strip()})
-    return handler
 
 
 async def test_save_refuses_when_form_differs_and_does_not_click():

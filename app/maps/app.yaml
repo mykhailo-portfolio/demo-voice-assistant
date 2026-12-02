@@ -1,0 +1,122 @@
+# App map: what is on each screen.
+# Meaning only. CSS selectors live in code (app/espo.py: LANDMARKS, FIELDS);
+# tests/test_maps.py keeps the two in sync.
+
+app: EspoCRM
+
+# The CRM's main sections, in the order of the left menu (top to bottom), in the
+# groups a person sees. The agent works only with Contacts, but knows what the
+# others are for and can show where they are.
+#   agent: works   - the agent works here
+#          explain - the agent explains and points, but does not work with it
+section_groups:
+  start:      "the home page"
+  main:       "the main records: companies, people, leads and deals"
+  activities: "communication and planning"
+  support:    "customer support"
+sections:
+  Home:          { group: start,      agent: works,   what: "start page: the activity stream and your upcoming activities" }
+  Accounts:      { group: main,       agent: explain, what: "companies and organisations; contacts can be linked to them" }
+  Contacts:      { group: main,       agent: works,   what: "people: names, emails, phones and the companies they work for" }
+  Leads:         { group: main,       agent: explain, what: "potential customers who are not qualified yet" }
+  Opportunities: { group: main,       agent: explain, what: "deals: possible sales with an amount, a stage and a close date" }
+  Emails:        { group: activities, agent: explain, what: "email messages, linked to contacts and companies" }
+  Calendar:      { group: activities, agent: explain, what: "meetings, calls and tasks on a calendar" }
+  Meetings:      { group: activities, agent: explain, what: "scheduled meetings with contacts" }
+  Calls:         { group: activities, agent: explain, what: "logged and planned phone calls" }
+  Tasks:         { group: activities, agent: explain, what: "to-dos with due dates, often linked to a contact" }
+  Cases:         { group: support,    agent: explain, what: "customer support requests" }
+
+screens:
+
+  home:
+    what: "Home page: activity stream and My Activities"
+    landmarks:
+      contacts_menu:        { where: "Contacts in the left menu" }
+      quick_create:         { where: "the plus button at the top right" }
+      quick_create_contact: { where: "Contact in the plus menu" }
+
+  contact_list:
+    what: "List of contacts"
+    landmarks:
+      create_contact_button: { where: "Create Contact at the top right" }
+      search_box:            { where: "the search box above the table" }
+      search_clear:          { where: "the cross at the right of the search box" }
+
+  contact_create:
+    what: "New contact form"
+    idea: create_contact                    # where this screen naturally leads; an invitation, not a goal
+    shows: [salutation, firstName, lastName, account, email, phone, phoneType, street, city, state, postalCode, country,
+            birthday, description, assignedUser, teams, portalUser]
+    landmarks:
+      save_button:   { where: "Save at the top left of the form" }
+      cancel_button: { where: "Cancel next to Save" }
+
+  contact_record:
+    what: "Contact page"
+    shows: [firstName, lastName, account, email, phone, phoneType, street, city, state, postalCode, country,
+            birthday, description, assignedUser, teams, portalUser, created, modified, followers]
+    landmarks:
+      edit_button: { where: "Edit at the top of the contact page" }
+
+  contact_record_edit:
+    what: "Contact page in edit mode (same address, edited in place)"
+    idea: correct_contact
+    shows: [salutation, firstName, lastName, account, email, phone, phoneType, street, city, state, postalCode, country,
+            birthday, description, assignedUser, teams, portalUser]
+    landmarks:
+      save_button:   { where: "Save at the top" }
+      cancel_button: { where: "Cancel next to Save" }
+
+# Every field a user can see on the contact form or page: what it is, why it
+# matters, and what the agent does with it. Meanings follow the EspoCRM docs;
+# nothing here is a business rule of a particular company.
+#   agent: fill          - the agent can fill it in
+#          explain       - shown and explained, set by the CRM itself
+#          not_supported - explained; filling it is not implemented here yet
+fields:
+  salutation:  { label: "Salutation", agent: fill,
+                 what: "shown before the name; one of Mr., Ms., Mrs., Dr." }
+  firstName:   { label: "First Name", agent: fill, what: "the person's given name" }
+  lastName:    { label: "Last Name", agent: fill,
+                 what: "the family name; the only field the CRM requires" }
+  account:     { label: "Accounts", agent: fill,
+                 what: "the company the person works for; links the contact to a company record",
+                 why: "so the contact shows up under that company" }
+  email:       { label: "Email", agent: fill,
+                 what: "email address; the plus next to it adds another, the icons mark it primary, opted out or invalid" }
+  phone:       { label: "Phone", agent: fill,
+                 what: "phone type (Mobile, Office…), country code and number; the plus adds another" }
+  phoneType:   { label: "Phone type", agent: fill,
+                 what: "the type beside the number: Mobile (the default), Office, Home, Fax or Other" }
+  street:      { label: "Street", agent: fill, what: "part of the address" }
+  city:        { label: "City", agent: fill, what: "part of the address" }
+  state:       { label: "State", agent: fill, what: "part of the address" }
+  postalCode:  { label: "Postal Code", agent: fill, what: "part of the address" }
+  country:     { label: "Country", agent: fill, what: "part of the address" }
+  birthday:    { label: "Birthday", agent: fill,
+                 what: "date of birth; given as YYYY-MM-DD, the form shows its own format" }
+  description: { label: "Description", agent: fill, what: "free text notes about the person" }
+  assignedUser: { label: "Assigned User", agent: fill,
+                  what: "the colleague responsible for this contact; by default whoever creates it",
+                  why: "so it is clear who owns the relationship" }
+  teams:       { label: "Teams", agent: fill,
+                 what: "teams whose members can see and work with this contact, depending on access settings" }
+  portalUser:  { label: "Portal User", agent: not_supported,
+                 what: "a login to the customer portal linked to this person, if the company uses one" }
+  created:     { label: "Created", agent: explain, what: "when and by whom the contact was created" }
+  modified:    { label: "Modified", agent: explain, what: "when and by whom it was last changed" }
+  followers:   { label: "Followers", agent: explain,
+                 what: "users who get notified about changes to this contact" }
+
+not_supported_say: "working with this field isn't implemented here yet; you can fill it in yourself"
+
+dialogs:
+  duplicate_warning:
+    text_contains: "might already exist"
+
+# The two ways to the new contact form, as told to the model. The agent walks the
+# standard one.
+ways:
+  quick_create: "the plus button at the top right, then Contact"
+  standard:     "Contacts in the left menu, then Create Contact at the top right of the list"

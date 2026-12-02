@@ -2,9 +2,11 @@
 
 The demo spends the owner's API budget, so it is gated three ways:
 - an access code, each with its own session allowance (ACCESS_CODES="code:5,other:3");
-- a cap on sessions running at the same time;
-- a per-IP limit on wrong codes, so codes cannot be guessed.
-A hard monthly spend limit on the OpenAI project is the last line, outside this code.
+- a cap on sessions running at the same time; the code that goes out in a link has
+  one of those places to itself, so that other use never leaves it without one;
+- three wrong codes from an address block it for good (kept in a file), so codes
+  cannot be guessed.
+A spend limit in Google AI Studio (the Gemini key) is the last line, outside this code.
 """
 
 from __future__ import annotations
@@ -12,9 +14,11 @@ from __future__ import annotations
 import hmac
 import json
 import threading
-import time
-from collections import defaultdict, deque
+from collections import Counter
 from pathlib import Path
+
+
+BLOCKED = "Too many wrong codes: this address is blocked."
 
 
 class Denied(Exception):
@@ -24,45 +28,53 @@ class Denied(Exception):
         self.message = message
 
 
-def parse_codes(raw: str) -> dict[str, int]:
+def parse_codes(raw: str, sessions: int = 5) -> dict[str, int]:
     codes: dict[str, int] = {}
     for item in raw.split(","):
         item = item.strip()
         if not item:
             continue
         code, _, n = item.partition(":")
-        codes[code.strip()] = int(n) if n.strip() else 5
+        codes[code.strip()] = int(n) if n.strip() else sessions
     return codes
 
 
 class AccessControl:
     def __init__(self, codes: dict[str, int], usage_file: Path, max_concurrent: int,
-                 max_failures_per_hour: int = 10, clock=time.monotonic) -> None:
+                 max_failures: int = 3, blocked_file: Path | None = None, reserved: str | None = None) -> None:
         self.codes = codes
+        self.reserved = reserved                          # the code with a place of its own
         self.usage_file = usage_file
+        self.blocked_file = blocked_file or usage_file.with_name("blocked.json")
         self.max_concurrent = max_concurrent
-        self.max_failures = max_failures_per_hour
-        self.clock = clock
-        self.active: set[str] = set()
-        self._failures: dict[str, deque] = defaultdict(deque)
+        self.max_failures = max_failures
+        self.active: dict[str, str] = {}                  # session id -> its code
+        self._failures: Counter[str] = Counter()          # ip -> wrong codes since the start
         self._lock = threading.Lock()
-        self._usage = self._load()
+        self._usage: dict[str, int] = self._load(self.usage_file, {})
+        self.blocked: set[str] = set(self._load(self.blocked_file, []))
 
     def admit(self, code: str, ip: str, session_id: str) -> str:
         """Check everything and reserve a slot. Returns the matched code."""
         with self._lock:
-            self._check_ip(ip)
+            if ip in self.blocked:
+                raise Denied(429, BLOCKED)
             matched = self._match(code)
             if matched is None:
-                self._failures[ip].append(self.clock())
-                raise Denied(401, "Wrong access code.")
+                self._failures[ip] += 1
+                if self._failures[ip] >= self.max_failures:
+                    self.blocked.add(ip)
+                    self._write(self.blocked_file, sorted(self.blocked))
+                    del self._failures[ip]
+                    raise Denied(429, BLOCKED)
+                raise Denied(401, "Wrong access code. Check the link you were given.")
             if self._usage.get(matched, 0) >= self.codes[matched]:
-                raise Denied(403, "This access code has no sessions left.")
-            if len(self.active) >= self.max_concurrent:
-                raise Denied(503, "The demo is busy with another session. Try again in a few minutes.")
+                raise Denied(403, "This demo link has been used up. Please get in touch for a new one.")
+            if not self._has_place(matched):
+                raise Denied(503, "All places in the demo are taken right now. Try again in a few minutes; your code was not used up.")
             self._usage[matched] = self._usage.get(matched, 0) + 1
-            self._save()
-            self.active.add(session_id)
+            self._write(self.usage_file, self._usage)
+            self.active[session_id] = matched
             return matched
 
     def refund(self, code: str) -> None:
@@ -70,14 +82,20 @@ class AccessControl:
         with self._lock:
             if self._usage.get(code, 0) > 0:
                 self._usage[code] -= 1
-                self._save()
+                self._write(self.usage_file, self._usage)
 
     def release(self, session_id: str) -> None:
         with self._lock:
-            self.active.discard(session_id)
+            self.active.pop(session_id, None)
 
     def remaining(self, code: str) -> int:
         return self.codes.get(code, 0) - self._usage.get(code, 0)
+
+    def _has_place(self, code: str) -> bool:
+        """The reserved code has one place; the others share the rest."""
+        own = code == self.reserved
+        places = 1 if own else self.max_concurrent - (self.reserved is not None)
+        return sum((c == self.reserved) == own for c in self.active.values()) < places
 
     def _match(self, code: str) -> str | None:
         found = None
@@ -86,19 +104,14 @@ class AccessControl:
                 found = c
         return found
 
-    def _check_ip(self, ip: str) -> None:
-        q = self._failures[ip]
-        while q and self.clock() - q[0] > 3600:
-            q.popleft()
-        if len(q) >= self.max_failures:
-            raise Denied(429, "Too many wrong codes. Try again later.")
-
-    def _load(self) -> dict[str, int]:
+    @staticmethod
+    def _load(path: Path, empty):
         try:
-            return json.loads(self.usage_file.read_text(encoding="utf-8"))
+            return json.loads(path.read_text(encoding="utf-8"))
         except (FileNotFoundError, ValueError):
-            return {}
+            return empty
 
-    def _save(self) -> None:
-        self.usage_file.parent.mkdir(parents=True, exist_ok=True)
-        self.usage_file.write_text(json.dumps(self._usage), encoding="utf-8")
+    @staticmethod
+    def _write(path: Path, data) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data), encoding="utf-8")

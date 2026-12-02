@@ -23,6 +23,9 @@ class FakeDriver:
         self.form = dict(form or {})           # field name -> value, as on screen
         self.on_click: dict[str, Callable[[FakeDriver], None]] = {}
         self.actions: list[tuple] = []         # what the core asked the page to do
+        self.waits: list[tuple[str, int]] = [] # (predicate, timeout) the core waited on
+        self.hidden: set[str] = set()          # css selectors that are not on screen
+        self.highlights: list[tuple] = []      # (css, label, text, pause) of each frame before an action
 
     # -- reading
     async def evaluate(self, js: str, arg: Any = None) -> Any:
@@ -40,6 +43,7 @@ class FakeDriver:
         return True
 
     async def wait_js(self, predicate_js: str, timeout_ms: int = 10000) -> bool:
+        self.waits.append((predicate_js, timeout_ms))
         return True
 
     async def visible_texts(self, css: str) -> list[str]:
@@ -64,8 +68,18 @@ class FakeDriver:
     async def press(self, css: str, key: str) -> None:
         self.actions.append(("press", css, key))
 
+    async def commit(self, css: str) -> None:
+        self.actions.append(("commit", css))
+
     async def highlight(self, css: str, label: str = "", text: str | None = None, pause: float = 0.45) -> None:
-        pass
+        self.highlights.append((css, label, text, pause))
+
+    async def show(self, items: list[dict], ttl_ms: int = 2500) -> list[bool]:
+        self.actions.append(("show", [(i["css"], i.get("label")) for i in items]))
+        return [i["css"] not in self.hidden for i in items]
+
+    async def clear_highlights(self) -> None:
+        self.actions.append(("clear",))
 
     async def settle(self, ms: int = 600) -> None:
         pass

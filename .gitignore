@@ -6,5 +6,3 @@ __pycache__/
 data/
 logs/
 *.png
-# working notes live outside the public repo
-docs/

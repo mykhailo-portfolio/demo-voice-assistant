@@ -1,0 +1,40 @@
+# The demo on a server: the app and a Cloudflare tunnel to it. No port is opened on
+# the host, so the app is reachable only through the tunnel (it trusts the visitor's
+# address that Cloudflare puts in a header). Steps: README.md in this folder.
+#
+#   docker compose up -d --build          (from this folder, with .env next to it)
+#   docker compose up -d --build app      (an update: the tunnel is left running)
+
+name: voice-demo
+
+services:
+  app:
+    build:
+      context: ..
+    image: voice-demo:${DEMO_VERSION:-0.1.14}      # a version per update, to roll back to
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?set GEMINI_API_KEY in .env}
+      ACCESS_CODES: ${ACCESS_CODES:-}
+      LINK_CODE: ${LINK_CODE:-}
+      DEMO_LIMIT_USD: ${DEMO_LIMIT_USD:-}
+    volumes:
+      - logs:/srv/logs
+      - data:/srv/data
+    shm_size: 1gb
+    mem_limit: 3g                 # two sessions, a Chromium each; the host has 8 GB
+    init: true
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.1
+    command: tunnel --no-autoupdate --loglevel warn run   # at info it logs its environment, the token too
+    mem_limit: 256m
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  logs:
+  data:

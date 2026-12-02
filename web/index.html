@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hands-on Voice Agent</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="onboarding">
+  <header>
+    <h1>Hands-on Voice Agent</h1>
+    <div id="controls">
+      <button id="again" type="button" class="primary" hidden>Start again</button>
+      <button id="voice" type="button" disabled>Stop voice</button>
+      <button id="end" type="button" disabled>End</button>
+      <button id="help" type="button" aria-label="How this works" title="How this works">?</button>
+    </div>
+    <div id="state">
+      <span id="status" data-state="idle">Not started</span>
+      <span id="timer"></span>
+    </div>
+  </header>
+  <div id="header-notes">
+    <p class="callout"><b>Stop voice</b> pauses the microphone and keeps the conversation. <b>End</b> closes it.</p>
+    <p class="callout right">Whether it is listening, speaking or working.</p>
+  </div>
+  <p id="message"></p>
+  <main>
+    <section id="stage">
+      <!-- the CRM as the agent sees it, 1440x900: watch only -->
+      <img id="screen" width="1440" height="900" alt="The CRM screen appears here" hidden>
+      <div id="placeholder" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="overlay" role="dialog" aria-labelledby="overlay-title">
+        <form id="onboard">
+          <h2 id="overlay-title">The agent's own browser, live</h2>
+          <p>It clicks and types here; you just watch and talk.</p>
+          <p id="problem" role="alert" hidden></p>
+          <p>Things to say:</p>
+          <ul>
+            <li>“What can I do here?”</li>
+            <li>“Create a contact: Anna Smith, anna at example dot com.”</li>
+            <li>Interrupt it while it reads back, and correct the name.</li>
+          </ul>
+          <label id="code-field" hidden>Access code
+            <input id="code" type="password" autocomplete="off">
+          </label>
+          <button id="go" type="submit" class="primary">Got it — start talking</button>
+          <p class="note">Use made-up details: the CRM is shared. Your voice is processed by Google Gemini and the
+            text of the conversation is logged. Headphones help.</p>
+        </form>
+      </div>
+    </section>
+    <aside>
+      <section id="readback" class="panel">
+        <h2>About to be saved: check it</h2>
+        <p class="callout">Before saving, the exact values appear here. Check them, then say “yes”.</p>
+        <dl></dl>
+      </section>
+      <section class="panel">
+        <h2>Conversation</h2>
+        <p class="callout">What it heard you say, and what it said.</p>
+        <ol id="talk"></ol>
+      </section>
+      <section class="panel">
+        <h2>Actions</h2>
+        <p class="callout">Every step it takes in the CRM, and whether it worked.</p>
+        <ol id="actions"></ol>
+      </section>
+    </aside>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

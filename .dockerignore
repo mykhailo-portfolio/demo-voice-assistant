@@ -1,0 +1,8 @@
+# Only what the Dockerfile copies is needed; keys and journals must never get in.
+*
+!requirements.txt
+!app
+!web
+!scripts
+**/__pycache__
+**/.env

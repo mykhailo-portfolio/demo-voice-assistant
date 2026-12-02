@@ -12,12 +12,12 @@ from collections.abc import Awaitable, Callable
 
 from playwright.async_api import Browser, BrowserContext, CDPSession, Page, Playwright, async_playwright
 
-from app.driver import PlaywrightDriver
 from app.espo import EspoTools
+from app.playwright_driver import PlaywrightDriver
 
 log = logging.getLogger(__name__)
 
-VIEWPORT = {"width": 1280, "height": 800}
+VIEWPORT = {"width": 1440, "height": 900}     # under 1366 the CRM folds its left menu into icons
 FrameSink = Callable[[str], Awaitable[None]]
 
 
@@ -50,7 +50,6 @@ class BrowserSession:
         self.context = context
         self.page = page
         self.tools = EspoTools(PlaywrightDriver(page), base_url, username, password)
-        self.lock = asyncio.Lock()          # one tool at a time, in call order
         self._cdp: CDPSession | None = None
         self._sink: FrameSink | None = None
         self._last_frame: str | None = None
@@ -78,12 +77,9 @@ class BrowserSession:
         self._cdp = await self.context.new_cdp_session(self.page)
         self._cdp.on("Page.screencastFrame", self._on_frame)
         await self._cdp.send("Page.startScreencast", {
-            "format": "jpeg", "quality": 60,
+            "format": "jpeg", "quality": 80,
             "maxWidth": VIEWPORT["width"], "maxHeight": VIEWPORT["height"],
         })
-
-    def detach_sink(self) -> None:
-        self._sink = None
 
     def _on_frame(self, params: dict) -> None:
         self._last_frame = params["data"]
